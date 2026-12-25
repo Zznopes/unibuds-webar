@@ -114,8 +114,12 @@ export class AREngine {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     setupStudioLighting(scene, renderer);
 
-    // Load custom product.glb or procedural LinguaPulse X1 stage
+    // Load custom product.glb or procedural UNIBUDS stage
     this.stage = await loadProductStage();
+    // Match the printed case footprint on the 16:9 UNIBUDS poster (~32% of poster width, slightly below center)
+    // so the 3D model pops straight out of the printed case without clipping portrait phone screens
+    this.stage.stageRoot.scale.setScalar(0.56);
+    this.stage.stageRoot.position.set(0, -0.04, 0);
     this.animator = new BrochureAnimator(this.stage);
 
     const anchor = this.mindarThree.addAnchor(0);
