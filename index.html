@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#19191b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>UNIBUDS — Interactive 3D WebAR Brochure</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- ES Module Import Map: Three.js 0.160.0 + MindAR 1.2.5 (No bundler required) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+        "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+      }
+    }
+  </script>
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Live MindAR WebAR Camera Container -->
+    <div id="ar-container" class="viewport-layer" aria-label="Live AR Camera Viewport"></div>
+
+    <!-- Standalone 3D Preview Studio Container -->
+    <div id="preview-container" class="viewport-layer hidden" aria-label="Interactive 3D Preview Viewport"></div>
+
+    <!-- Slim Minimalist Top Bar (Video-inspired for clean screen recording) -->
+    <header id="top-bar" class="top-bar hidden">
+      <button id="btn-back-home" class="icon-pill-btn" type="button" aria-label="Back to launch screen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 18l-6-6 6-6" />
+        </svg>
+        <span>Home</span>
+      </button>
+
+      <div id="mode-badge" class="mode-badge" role="status" aria-live="polite">
+        <span class="pulse-dot"></span>
+        <span id="mode-badge-text">SCANNING</span>
+      </div>
+
+      <div class="top-bar-right">
+        <button id="btn-top-reset" class="icon-only-btn" type="button" aria-label="Reset and replay AR model" title="Reset / Replay">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+
+        <button id="btn-switch-mode" class="icon-pill-btn" type="button" aria-label="Switch experience mode">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+            <line x1="12" y1="22.08" x2="12" y2="12" />
+          </svg>
+          <span id="switch-mode-label">3D Preview</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Video-Style Cyan Circular Ring + Animated Orbiting Dots Scanner Overlay -->
+    <section id="scanning-overlay" class="scanning-overlay hidden" aria-live="polite">
+      <div class="cyan-scan-ring" aria-hidden="true">
+        <svg viewBox="0 0 220 220" class="scan-svg">
+          <defs>
+            <linearGradient id="cyanRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#22e6ff" stop-opacity="1" />
+              <stop offset="55%" stop-color="#06b6d4" stop-opacity="0.88" />
+              <stop offset="100%" stop-color="#22e6ff" stop-opacity="0.18" />
+            </linearGradient>
+          </defs>
+          <!-- Outer soft glow arc -->
+          <circle cx="110" cy="110" r="84" fill="none" stroke="#22e6ff" stroke-opacity="0.22" stroke-width="18" />
+          <!-- Primary thick bright cyan circular ring matching reference video -->
+          <circle
+            cx="110"
+            cy="110"
+            r="84"
+            fill="none"
+            stroke="url(#cyanRingGrad)"
+            stroke-width="12"
+            stroke-linecap="round"
+            stroke-dasharray="410 120"
+            class="scan-arc-main"
+          />
+          <!-- Animated orbiting cyan dots along outer circumference -->
+          <g class="scan-orbit-dots">
+            <circle cx="110" cy="12" r="6.5" fill="#22e6ff" />
+            <circle cx="152" cy="22" r="5" fill="#67f3ff" />
+            <circle cx="182" cy="52" r="7.5" fill="#22e6ff" />
+            <circle cx="198" cy="108" r="5.5" fill="#38e8ff" />
+            <circle cx="180" cy="166" r="4.5" fill="#22e6ff" opacity="0.85" />
+            <circle cx="62" cy="192" r="6" fill="#22e6ff" opacity="0.7" />
+          </g>
+        </svg>
+      </div>
+
+      <div class="status-pill" id="scanning-status-pill">
+        <span class="status-spinner" aria-hidden="true"></span>
+        <span id="scanning-status-text">Point camera at the UNIBUDS brochure...</span>
+      </div>
+    </section>
+
+    <!-- Subtle Preview Mode Orbit Hint (auto-tucked neatly under top bar) -->
+    <div id="preview-hint" class="preview-hint hidden" aria-hidden="true">
+      Drag to orbit · Scroll or pinch to zoom
+    </div>
+
+    <!-- Clean Video-Recording Mode: Floating Corner Toggle Pill (Default Visible When Model Active) -->
+    <button
+      id="btn-toggle-drawer"
+      class="floating-controls-toggle hidden"
+      type="button"
+      aria-expanded="false"
+      aria-controls="showcase-hud"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="4" y1="6" x2="20" y2="6" />
+        <line x1="4" y1="12" x2="20" y2="12" />
+        <line x1="4" y1="18" x2="14" y2="18" />
+        <circle cx="18" cy="18" r="2" />
+      </svg>
+      <span>Highlights &amp; Controls</span>
+    </button>
+
+    <!-- Collapsible Bottom Glassmorphic Drawer (Hidden by default for ultra-clean video recording!) -->
+    <aside id="showcase-hud" class="showcase-hud hidden" aria-label="UNIBUDS showcase controls">
+      <div class="drawer-header">
+        <div class="drawer-brand">
+          <span class="drawer-dot"></span>
+          <span>UNIBUDS CONTROLS</span>
+        </div>
+        <button id="btn-collapse-drawer" class="drawer-collapse-btn" type="button" aria-label="Hide controls for clean recording">
+          <span>Clean View</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Feature Highlight Story Card (Appears when a pill is tapped) -->
+      <div id="feature-card" class="feature-card hidden" role="region" aria-live="polite">
+        <div class="feature-card-header">
+          <div class="feature-card-title-group">
+            <span id="feature-card-metric" class="feature-metric-badge">2-WAY</span>
+            <h3 id="feature-card-title" class="feature-card-title">Real-Time Two-Way</h3>
+          </div>
+          <button id="btn-close-feature" class="feature-close-btn" type="button" aria-label="Close highlight details">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <p id="feature-card-desc" class="feature-card-desc"></p>
+      </div>
+
+      <!-- Travel Earbuds Feature Callout Pills -->
+      <div class="feature-pills-row" id="feature-pills" role="tablist" aria-label="UNIBUDS travel highlights">
+        <button class="feature-pill" type="button" role="tab" aria-selected="false" data-feature="realtime">
+          <span class="pill-dot"></span>
+          Real-Time Two-Way
+        </button>
+        <button class="feature-pill" type="button" role="tab" aria-selected="false" data-feature="share">
+          <span class="pill-dot"></span>
+          Share-a-Bud Mode
+        </button>
+        <button class="feature-pill" type="button" role="tab" aria-selected="false" data-feature="languages">
+          <span class="pill-dot"></span>
+          50+ Languages
+        </button>
+        <button class="feature-pill" type="button" role="tab" aria-selected="false" data-feature="battery">
+          <span class="pill-dot"></span>
+          24h Charging Case
+        </button>
+      </div>
+
+      <!-- 4 Tactile Tabletop Action Buttons -->
+      <div class="action-bar">
+        <button id="btn-float-buds" class="hud-action-btn" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="17 11 12 6 7 11" />
+            <line x1="12" y1="6" x2="12" y2="18" />
+          </svg>
+          <span id="label-float-buds">Float Buds</span>
+        </button>
+
+        <button id="btn-toggle-lid" class="hud-action-btn is-active" type="button" aria-pressed="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 15a8 8 0 0 1 16 0" />
+            <line x1="4" y1="18" x2="20" y2="18" />
+          </svg>
+          <span id="label-toggle-lid">Close Lid</span>
+        </button>
+
+        <button id="btn-spin" class="hud-action-btn" type="button" aria-pressed="false">
+          <svg id="icon-spin-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+          <svg id="icon-spin-pause" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+          <span id="label-spin">Spin: Off</span>
+        </button>
+
+        <button id="btn-replay" class="hud-action-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+          <span>Replay</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Launch Screen Overlay (UNIBUDS Poster Identity) -->
+    <main id="launch-screen" class="launch-screen">
+      <!-- Strictly clipped decorative backdrop to guarantee 0px overflow -->
+      <div class="launch-bg-layer" aria-hidden="true">
+        <div class="ambient-glow glow-orange"></div>
+        <div class="ambient-glow glow-cyan"></div>
+        <svg class="launch-wave-svg" viewBox="0 0 1200 320" preserveAspectRatio="none">
+          <path d="M0,180 C120,60 220,280 360,150 C490,30 620,270 760,160 C890,55 1030,260 1200,130" stroke="#ff7a4a" stroke-opacity="0.45" stroke-width="2.2" fill="none" class="wave-line wl-1" />
+          <path d="M0,192 C125,74 225,292 365,162 C495,44 625,282 765,172 C895,69 1035,272 1200,144" stroke="#f26234" stroke-opacity="0.38" stroke-width="2" fill="none" class="wave-line wl-2" />
+          <path d="M0,204 C130,88 230,304 370,174 C500,58 630,294 770,184 C900,83 1040,284 1200,158" stroke="#d95029" stroke-opacity="0.3" stroke-width="1.8" fill="none" class="wave-line wl-3" />
+          <path d="M0,216 C135,102 235,314 375,186 C505,72 635,306 775,196 C905,97 1045,296 1200,172" stroke="#b93f20" stroke-opacity="0.22" stroke-width="1.6" fill="none" class="wave-line wl-4" />
+        </svg>
+      </div>
+
+      <div class="launch-card">
+        <div class="brand-chip">
+          <span class="brand-chip-dot"></span>
+          <span>TABLETOP WEBAR BROCHURE</span>
+        </div>
+
+        <!-- Stylized Matte-Black UNIBUDS Pebble Case Emblem with 4 Cyan LEDs -->
+        <div class="hero-emblem" aria-hidden="true">
+          <div class="emblem-lid">
+            <div class="emblem-lid-sheen"></div>
+          </div>
+          <div class="emblem-case-base">
+            <div class="emblem-well well-left">
+              <div class="emblem-bud"></div>
+            </div>
+            <div class="emblem-leds">
+              <span></span><span></span><span></span><span></span>
+            </div>
+            <div class="emblem-well well-right">
+              <div class="emblem-bud"></div>
+            </div>
+            <div class="emblem-pair-btn"></div>
+          </div>
+        </div>
+
+        <div class="launch-heading">
+          <h1 class="unibuds-wordmark">UNIBUDS</h1>
+          <p class="launch-quote">
+            “Let the voice of others, and yours, be heard and understood.”
+          </p>
+          <p class="launch-subtitle">
+            Are you still afraid of travelling abroad because of the language barrier? Point your camera at the brochure to reveal UNIBUDS in 3D.
+          </p>
+        </div>
+
+        <ol class="steps-grid" aria-label="How to use AR brochure">
+          <li class="step-item">
+            <span class="step-num">1</span>
+            <div class="step-copy">
+              <strong>Start AR Camera</strong>
+              <span>Allow rear camera access</span>
+            </div>
+          </li>
+          <li class="step-item">
+            <span class="step-num">2</span>
+            <div class="step-copy">
+              <strong>Scan the Poster</strong>
+              <span>Move closer &amp; orbit around</span>
+            </div>
+          </li>
+        </ol>
+
+        <div class="launch-actions">
+          <button id="btn-start-ar" class="btn-primary" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+              <circle cx="12" cy="13" r="4" />
+            </svg>
+            <span>Start AR Camera</span>
+          </button>
+
+          <button id="btn-start-preview" class="btn-secondary" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+              <line x1="12" y1="22.08" x2="12" y2="12" />
+            </svg>
+            <span>3D Preview Mode (No Brochure Needed)</span>
+          </button>
+        </div>
+
+        <p class="launch-footnote">
+          Real-Time Two-Way · Share-a-Bud · 50+ Languages · 24h Case
+        </p>
+      </div>
+    </main>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="loading-overlay hidden" role="status" aria-live="polite">
+      <div class="loader-ring"></div>
+      <p id="loading-text" class="loading-text">Initializing UNIBUDS WebAR...</p>
+    </div>
+
+    <!-- Error & Troubleshooting Modal -->
+    <div id="error-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="error-modal-title">
+      <div class="modal-card">
+        <div class="modal-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+        </div>
+        <h2 id="error-modal-title" class="modal-title">Camera Access Required</h2>
+        <p id="error-modal-message" class="modal-message"></p>
+        <ul id="error-modal-tips" class="modal-tips"></ul>
+        <div class="modal-actions">
+          <button id="btn-modal-preview" class="btn-primary" type="button">
+            Open 3D Preview Mode
+          </button>
+          <div class="modal-actions-row">
+            <button id="btn-modal-retry" class="btn-secondary" type="button">
+              Retry AR Camera
+            </button>
+            <button id="btn-modal-close" class="btn-ghost" type="button">
+              Back
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
